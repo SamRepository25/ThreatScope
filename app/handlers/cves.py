@@ -1,4 +1,6 @@
 import asyncio
+import html
+import math
 
 from telegram import (
     Update,
@@ -12,10 +14,10 @@ from app.utils.rate_limiter import is_rate_limited
 
 
 CVE_COOLDOWN = 10
+CVE_PAGE_SIZE = 10
 
 
 async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-
     user_id = update.effective_user.id
 
     limited, remaining = is_rate_limited(
@@ -25,61 +27,96 @@ async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     if limited:
-        await update.message.reply_text(
+        await update.effective_message.reply_text(
             f"⏳ Please wait {remaining} seconds before using /cves again."
         )
         return
 
-    loading = await update.message.reply_text(
+    page = 1
+    if context.args:
+        try:
+            page = int(context.args[0])
+            if page < 1:
+                raise ValueError
+        except (TypeError, ValueError):
+            await update.effective_message.reply_text(
+                "Usage: /cves or /cves 2 to open a specific page."
+            )
+            return
+
+    loading = await update.effective_message.reply_text(
         "🚨 <b>ThreatScope</b>\n\n"
-        "🔄 Fetching latest CVEs...\n\n"
-        "⏳ Please wait...",
+        "🔄 Fetching the latest CVE records from NVD…\n\n"
+        "⏳ Please wait…",
         parse_mode="HTML",
     )
 
     cves = await asyncio.to_thread(get_cves)
 
     if not cves:
-        await loading.edit_text("❌ Unable to fetch CVEs.")
+        await loading.edit_text("❌ Unable to fetch CVEs right now. Please try again later.")
         return
 
-    message = "🚨 <b>Latest CVEs</b>\n\n"
+    total_pages = max(1, math.ceil(len(cves) / CVE_PAGE_SIZE))
+    if page > total_pages:
+        await loading.edit_text(
+            f"❌ Page {page} does not exist. Available pages: 1–{total_pages}.\n"
+            "Use /cves to view the latest records."
+        )
+        return
 
+    start = (page - 1) * CVE_PAGE_SIZE
+    page_items = cves[start:start + CVE_PAGE_SIZE]
+
+    lines = [
+        "🚨 <b>Latest CVE Records</b>",
+        f"<i>Page {page}/{total_pages} · {len(cves)} records retrieved · All severity levels</i>",
+        "",
+    ]
     buttons = []
 
-    for cve in cves:
-
+    for cve in page_items:
+        cve_id = html.escape(str(cve.get("id", "Unknown CVE")))
+        severity = str(cve.get("severity", "UNKNOWN")).upper()
         severity_icon = {
             "CRITICAL": "🔴",
             "HIGH": "🟠",
             "MEDIUM": "🟡",
             "LOW": "🟢",
-        }.get(cve["severity"], "⚪")
+            "UNSCORED": "⚪",
+            "UNKNOWN": "⚪",
+        }.get(severity, "⚪")
+        score = html.escape(str(cve.get("score", "N/A")))
+        published = html.escape(str(cve.get("published", "Unknown")))
+        description_raw = str(cve.get("description", "No description available"))
+        description = html.escape(description_raw[:180])
+        if len(description_raw) > 180:
+            description += "…"
 
-        description = cve["description"][:180]
-
-        if len(cve["description"]) > 180:
-            description += "..."
-
-        message += (
-            f"<b>{cve['id']}</b>\n"
-            f"{severity_icon} {cve['severity']} ({cve['score']})\n"
-            f"📅 {cve['published']}\n"
-            f"{description}\n\n"
+        lines.append(
+            f"<b>{cve_id}</b>\n"
+            f"{severity_icon} {html.escape(severity)} ({score})\n"
+            f"📅 {published}\n"
+            f"{description}\n"
         )
 
-        buttons.append(
-            [
-                InlineKeyboardButton(
-                    text=f"📖 {cve['id']}",
-                    url=cve["link"],
-                )
-            ]
-        )
+        link = str(cve.get("link", ""))
+        if link.startswith("https://nvd.nist.gov/vuln/detail/"):
+            buttons.append([
+                InlineKeyboardButton(text=f"📖 {cve_id}", url=link)
+            ])
+
+    page_links = []
+    if page > 1:
+        page_links.append(f"/cves {page - 1}")
+    if page < total_pages:
+        page_links.append(f"/cves {page + 1}")
+    if page_links:
+        lines.extend(["", "📄 <b>Pages:</b> " + " · ".join(page_links)])
 
     await loading.edit_text(
-        message,
+        "\n".join(lines),
         parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup(buttons),
+        reply_markup=InlineKeyboardMarkup(buttons) if buttons else None,
         disable_web_page_preview=True,
     )
