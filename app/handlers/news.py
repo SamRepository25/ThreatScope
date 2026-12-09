@@ -9,6 +9,7 @@ from telegram.ext import ContextTypes
 
 from app.feeds.news_engine import get_all_news
 from app.utils.rate_limiter import is_rate_limited
+from app.utils.provider_errors import user_message_for_error
 
 
 NEWS_COOLDOWN = 15
@@ -38,11 +39,15 @@ async def news_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
     )
 
-    articles = await asyncio.to_thread(get_all_news, limit=10)
+    try:
+        articles = await asyncio.to_thread(get_all_news, limit=10)
+    except Exception as exc:
+        await loading_message.edit_text(user_message_for_error(exc, provider="cybersecurity news providers"))
+        return
 
     if not articles:
         await loading_message.edit_text(
-            "❌ Unable to fetch the latest cybersecurity news."
+            "⚠️ All configured cybersecurity news providers are currently unavailable. Please try again later."
         )
         return
 
