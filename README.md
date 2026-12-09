@@ -271,7 +271,7 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance.
 Run the test suite from the repository root:
 
 ```bash
-python -m pytest
+python -m unittest discover -s tests -v
 ```
 
 ---
