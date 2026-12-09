@@ -1,3 +1,5 @@
+import logging
+
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -28,6 +30,20 @@ from telegram.ext import (
 )
 
 from app.handlers.fallback import unknown_command
+logger = logging.getLogger(__name__)
+
+
+async def log_command_update(update, context):
+    message = update.effective_message
+    if message and message.text:
+        command = message.text.split(maxsplit=1)[0]
+        logger.info(
+            "Received Telegram command %s (update_id=%s).",
+            command,
+            update.update_id,
+        )
+
+
 from app.intelligence import (
     alerts_command, briefing_command, subscribe, threat_command, unsubscribe,
     intelligence_post_init, intelligence_post_shutdown,
@@ -35,21 +51,39 @@ from app.intelligence import (
 
 
 def create_application():
+    token = BOT_TOKEN.strip() if BOT_TOKEN else ""
+    if not token or ":" not in token:
+        raise RuntimeError(
+            "BOT_TOKEN is missing or has an invalid format. Configure it in the host environment."
+        )
 
     request = HTTPXRequest(
-        connect_timeout=30.0,
+        connect_timeout=10.0,
         read_timeout=30.0,
-        write_timeout=30.0,
-        pool_timeout=30.0,
+        write_timeout=10.0,
+        pool_timeout=10.0,
+    )
+    get_updates_request = HTTPXRequest(
+        connect_timeout=10.0,
+        read_timeout=35.0,
+        write_timeout=10.0,
+        pool_timeout=10.0,
     )
 
     application = (
         Application.builder()
-        .token(BOT_TOKEN)
+        .token(token)
         .request(request)
+        .get_updates_request(get_updates_request)
         .post_init(intelligence_post_init)
         .post_shutdown(intelligence_post_shutdown)
         .build()
+    )
+
+    # Log command receipt without logging message bodies or user identifiers.
+    application.add_handler(
+        MessageHandler(filters.COMMAND, log_command_update, block=False),
+        group=-1,
     )
 
     application.add_handler(CommandHandler("start", start))

@@ -2,6 +2,7 @@ import asyncio
 import html
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,9 +18,10 @@ from app.feeds.news_engine import get_all_news
 
 LOG = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
-DB_PATH = Path("data/threatscope_intelligence.db")
+DB_PATH = Path(os.getenv("THREATSCOPE_DB_PATH", "data/threatscope_intelligence.db"))
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _scheduler = None
+_baseline_task = None
 
 THREATS = [
     ("Phishing", "Fraudulent messages or websites try to trick people into revealing credentials, payment details, or sensitive information. Verify sender identity and avoid unexpected links."),
@@ -37,7 +39,8 @@ THREATS = [
 
 def _db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("CREATE TABLE IF NOT EXISTS subscribers (chat_id INTEGER PRIMARY KEY, joined_at TEXT NOT NULL)")
     conn.execute("CREATE TABLE IF NOT EXISTS seen_items (kind TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY(kind,item_id))")
     conn.execute("CREATE TABLE IF NOT EXISTS alert_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL)")
@@ -239,12 +242,27 @@ async def _seed_seen(app: Application):
 
 
 async def intelligence_post_init(app: Application):
-    global _scheduler
+    global _scheduler, _baseline_task
 
-    # Do not hold up Telegram polling while external feeds are fetched.
-    # The CVE baseline can require several paginated NVD requests and rate-limit
-    # waits, so run it as a tracked background task after startup.
-    app.create_task(_seed_seen(app), name="threatscope-baseline-seed")
+    # post_init runs before Application.start(); use a native task and manage
+    # its shutdown explicitly instead of Application.create_task().
+    _baseline_task = asyncio.create_task(
+        _seed_seen(app),
+        name="threatscope-baseline-seed",
+    )
+
+    bot_user = await app.bot.get_me()
+    LOG.info(
+        "Telegram authentication successful for @%s; preparing long polling.",
+        bot_user.username or bot_user.id,
+    )
+
+    if os.getenv("RENDER") and not DB_PATH.is_absolute():
+        LOG.warning(
+            "SQLite data is stored on Render's ephemeral filesystem. Set "
+            "THREATSCOPE_DB_PATH to a persistent-disk path or use an external "
+            "database to retain subscribers and alert history across restarts."
+        )
 
     _scheduler = AsyncIOScheduler(timezone=IST)
     _scheduler.add_job(_critical_cve_job, "interval", hours=1, args=[app], id="critical_cve", max_instances=1, coalesce=True)
@@ -256,7 +274,16 @@ async def intelligence_post_init(app: Application):
 
 
 async def intelligence_post_shutdown(app: Application):
-    global _scheduler
+    global _scheduler, _baseline_task
+
     if _scheduler and _scheduler.running:
         _scheduler.shutdown(wait=False)
     _scheduler = None
+
+    if _baseline_task is not None and not _baseline_task.done():
+        _baseline_task.cancel()
+        try:
+            await _baseline_task
+        except asyncio.CancelledError:
+            LOG.info("ThreatScope baseline task cancelled during shutdown.")
+    _baseline_task = None
