@@ -15,6 +15,7 @@ from telegram.ext import Application, ContextTypes
 
 from app.feeds.cves import get_cves
 from app.feeds.news_engine import get_all_news
+from app.utils.provider_errors import user_message_for_error
 
 LOG = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
@@ -140,7 +141,9 @@ async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.effective_message.reply_text(message[:4000], parse_mode="HTML", disable_web_page_preview=True)
     except Exception as exc:
         LOG.exception("Daily briefing generation failed")
-        await update.effective_message.reply_text("Unable to prepare the briefing right now. Please try again later.")
+        await update.effective_message.reply_text(
+            user_message_for_error(exc, provider="cybersecurity intelligence providers")
+        )
 
 
 async def _critical_cve_job(app: Application):

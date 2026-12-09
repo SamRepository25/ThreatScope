@@ -4,6 +4,8 @@ from telegram import Update
 from telegram.error import Conflict
 from telegram.ext import ContextTypes
 
+from app.utils.provider_errors import user_message_for_error
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,7 +26,7 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     if isinstance(update, Update) and update.effective_message:
         try:
             await update.effective_message.reply_text(
-                "⚠️ Something went wrong while processing that request. Please try again."
+                user_message_for_error(error, provider="the requested service")
             )
         except Exception:
             logger.exception("Failed to send an error notification to the user.")
