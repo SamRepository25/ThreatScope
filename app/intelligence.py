@@ -240,14 +240,19 @@ async def _seed_seen(app: Application):
 
 async def intelligence_post_init(app: Application):
     global _scheduler
-    await _seed_seen(app)
+
+    # Do not hold up Telegram polling while external feeds are fetched.
+    # The CVE baseline can require several paginated NVD requests and rate-limit
+    # waits, so run it as a tracked background task after startup.
+    app.create_task(_seed_seen(app), name="threatscope-baseline-seed")
+
     _scheduler = AsyncIOScheduler(timezone=IST)
     _scheduler.add_job(_critical_cve_job, "interval", hours=1, args=[app], id="critical_cve", max_instances=1, coalesce=True)
     _scheduler.add_job(_kev_job, "interval", minutes=30, args=[app], id="cisa_kev", max_instances=1, coalesce=True)
     _scheduler.add_job(_daily_briefing_job, "cron", hour=9, minute=0, args=[app], id="daily_briefing", max_instances=1)
     _scheduler.add_job(_daily_threat_job, "cron", hour=9, minute=10, args=[app], id="daily_threat", max_instances=1)
     _scheduler.start()
-    LOG.info("ThreatScope intelligence scheduler started (IST).")
+    LOG.info("ThreatScope intelligence scheduler started (IST); baseline seeding continues in the background.")
 
 
 async def intelligence_post_shutdown(app: Application):
