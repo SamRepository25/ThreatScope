@@ -35,6 +35,11 @@ from app.intelligence import (
 
 
 def create_application():
+    token = BOT_TOKEN.strip() if BOT_TOKEN else ""
+    if not token or ":" not in token:
+        raise RuntimeError(
+            "BOT_TOKEN is missing or has an invalid format. Configure it in the host environment."
+        )
 
     request = HTTPXRequest(
         connect_timeout=10.0,
