@@ -56,7 +56,7 @@ def create_application():
 
     application = (
         Application.builder()
-        .token(BOT_TOKEN)
+        .token(token)
         .request(request)
         .get_updates_request(get_updates_request)
         .post_init(intelligence_post_init)
