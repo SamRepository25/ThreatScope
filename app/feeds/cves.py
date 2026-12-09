@@ -7,6 +7,14 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+
+class ProviderHTTPError(Exception):
+    def __init__(self, status_code, provider="NVD"):
+        self.status_code = status_code
+        self.provider = provider
+        super().__init__(f"{provider} returned HTTP {status_code}")
+
+
 API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 RESULTS_PER_PAGE = 2000  # NVD API maximum page size.
 REQUEST_TIMEOUT = 30
@@ -44,7 +52,7 @@ def _request_page(params):
             status = exc.response.status_code if exc.response is not None else None
             if status not in RETRYABLE_STATUS_CODES:
                 logger.warning("NVD request failed with non-retryable HTTP %s.", status)
-                return None
+                raise ProviderHTTPError(status or 502)
 
             wait = None
             if status == 429 and exc.response is not None:
@@ -79,7 +87,7 @@ def _request_page(params):
         except Exception:
             logger.exception("Unexpected error while requesting NVD CVE data.")
             return None
-    return None
+    raise ProviderHTTPError(503, provider="NVD (retries exhausted)")
 
 
 def _request_latest_cves():
@@ -108,7 +116,7 @@ def _request_latest_cves():
         payload = _request_page(params)
         if payload is None:
             # Do not silently present an incomplete page set as a complete feed.
-            return None
+            raise ProviderHTTPError(503, provider="NVD (incomplete paginated response)")
 
         page = payload.get("vulnerabilities", [])
         if not isinstance(page, list):
