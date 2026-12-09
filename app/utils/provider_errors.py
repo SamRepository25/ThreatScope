@@ -6,6 +6,14 @@ from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, Time
 
 logger = logging.getLogger(__name__)
 
+class ProviderHTTPError(Exception):
+    """HTTP failure returned by an upstream intelligence provider."""
+
+    def __init__(self, status_code, provider="external provider"):
+        self.status_code = status_code
+        self.provider = provider
+        super().__init__(f"{provider} returned HTTP {status_code}")
+
 HTTP_MESSAGES = {
     403: "The external provider denied access to this information (HTTP 403).",
     404: "The requested information was not found at the external provider (HTTP 404).",
@@ -34,7 +42,7 @@ def user_message_for_error(error, provider="external provider"):
     if isinstance(error, BadRequest):
         return "⚠️ Telegram could not process that message. Please check the command and try again."
     if isinstance(error, (requests.exceptions.Timeout, httpx.TimeoutException)):
-        return f"⏱️ {provider} did not respond in time. Please try again shortly."
+        return f"⏱️ {provider} timed out. Please try again shortly."
     if isinstance(error, (requests.exceptions.ConnectionError, httpx.ConnectError, NetworkError)):
         return f"🌐 ThreatScope could not connect to {provider}. Check your connection or try again shortly."
 
