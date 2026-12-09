@@ -11,6 +11,7 @@ from telegram.ext import ContextTypes
 
 from app.feeds.cves import get_cves, _lookback_days
 from app.utils.rate_limiter import is_rate_limited
+from app.utils.provider_errors import user_message_for_error
 
 
 CVE_COOLDOWN = 10
@@ -55,10 +56,14 @@ async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
     )
 
-    cves = await asyncio.to_thread(get_cves)
+    try:
+        cves = await asyncio.to_thread(get_cves)
+    except Exception as exc:
+        await loading.edit_text(user_message_for_error(exc, provider="the NVD CVE service"))
+        return
 
     if not cves:
-        await loading.edit_text("❌ Unable to fetch CVEs right now. Please try again later.")
+        await loading.edit_text("⚠️ The NVD CVE service returned no records or could not complete the request. Please try again later.")
         return
 
     total_pages = max(1, math.ceil(len(cves) / CVE_PAGE_SIZE))
