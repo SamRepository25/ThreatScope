@@ -114,6 +114,8 @@ def fetch_feed(url: str, source: str) -> list:
         logger.info(f"Retrieved {len(articles)} articles from {source}.")
         return articles
 
+    except ProviderHTTPError:
+        raise
     except Exception:
-        logger.exception(f"Failed to fetch {source}")
+        logger.exception("Failed to fetch %s", source)
         return []
