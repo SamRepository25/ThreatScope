@@ -1,3 +1,5 @@
+import logging
+
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -28,6 +30,20 @@ from telegram.ext import (
 )
 
 from app.handlers.fallback import unknown_command
+logger = logging.getLogger(__name__)
+
+
+async def log_command_update(update, context):
+    message = update.effective_message
+    if message and message.text:
+        command = message.text.split(maxsplit=1)[0]
+        logger.info(
+            "Received Telegram command %s (update_id=%s).",
+            command,
+            update.update_id,
+        )
+
+
 from app.intelligence import (
     alerts_command, briefing_command, subscribe, threat_command, unsubscribe,
     intelligence_post_init, intelligence_post_shutdown,
@@ -62,6 +78,12 @@ def create_application():
         .post_init(intelligence_post_init)
         .post_shutdown(intelligence_post_shutdown)
         .build()
+    )
+
+    # Log command receipt without logging message bodies or user identifiers.
+    application.add_handler(
+        MessageHandler(filters.COMMAND, log_command_update, block=False),
+        group=-1,
     )
 
     application.add_handler(CommandHandler("start", start))
