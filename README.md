@@ -230,6 +230,14 @@ ThreatScope currently runs as a local process. It is available while the host sy
 
 ---
 
+## 🚀 Production deployment notes
+
+- Run exactly **one** active polling instance for a bot token. Stop local copies and duplicate hosted services; Telegram rejects concurrent long-polling sessions.
+- Render health checks use `/healthz`. The endpoint is served by Waitress rather than Flask's development server.
+- Subscriber IDs, seen-CVE/KEV markers, and alert history are stored in SQLite. A relative database path on Render's default filesystem is ephemeral and can be reset after restarts or redeploys. For durable data, attach persistent storage and set `THREATSCOPE_DB_PATH` to its mounted path (for example, `/var/data/threatscope_intelligence.db`), or migrate to a managed database.
+- Render's free web-service plan is not an always-on production host; it can spin down during inactivity. Use an always-on hosting plan for dependable 24/7 bot polling and scheduled alerts.
+- Review Render logs for Telegram polling conflicts, authentication failures, and feed/API errors. Never share `BOT_TOKEN` in logs or support requests.
+
 ## 🔒 Security, Privacy & Legal
 
 - Keep bot tokens, API keys, and other credentials out of Git.
