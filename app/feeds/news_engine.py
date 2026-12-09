@@ -16,6 +16,12 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+class NewsProvidersUnavailable(Exception):
+    def __init__(self, status_code=None):
+        self.status_code = status_code
+        super().__init__("All configured cybersecurity news providers are unavailable.")
+
+
 def get_all_news(limit: int = 10):
     """
     Fetch news from all configured cybersecurity sources.
@@ -41,6 +47,7 @@ def get_all_news(limit: int = 10):
         return cached_news[:limit]
 
     articles = []
+    provider_errors = []
 
     sources = [
         get_hackernews,
@@ -55,10 +62,14 @@ def get_all_news(limit: int = 10):
     for source in sources:
         try:
             articles.extend(source())
-        except Exception:
-            logger.exception(f"Failed to fetch {source.__name__}")
+        except Exception as exc:
+            logger.exception("Failed to fetch %s", source.__name__)
+            provider_errors.append(exc)
 
-    logger.info(f"Fetched {len(articles)} total articles.")
+    logger.info("Fetched %d total articles.", len(articles))
+    if not articles and provider_errors:
+        status = next((getattr(error, "status_code", None) for error in provider_errors if getattr(error, "status_code", None)), None)
+        raise NewsProvidersUnavailable(status)
 
     # Remove duplicate links
     seen_links = set()
