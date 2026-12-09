@@ -4,6 +4,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import re
 
+from app.utils.provider_errors import ProviderHTTPError
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,6 +47,11 @@ def fetch_feed(url: str, source: str) -> list:
         logger.info(f"Fetching {source} feed...")
 
         feed = feedparser.parse(url)
+
+        status = getattr(feed, "status", None)
+        if status and status >= 400:
+            logger.error("%s RSS provider returned HTTP %s.", source, status)
+            raise ProviderHTTPError(status, provider=source)
 
         # Debug information
         logger.info("=" * 60)
