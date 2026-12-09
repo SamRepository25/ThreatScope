@@ -123,6 +123,11 @@ def _request_latest_cves():
             return None
 
         if not page:
+            if params["startIndex"] < total_results:
+                logger.error(
+                    "NVD returned an empty page before all records were retrieved."
+                )
+                return None
             break
         params["startIndex"] += len(page)
 
