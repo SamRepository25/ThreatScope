@@ -9,12 +9,16 @@ from telegram import (
 )
 from telegram.ext import ContextTypes
 
-from app.feeds.cves import get_cves
+from app.feeds.cves import get_cves, _lookback_days
 from app.utils.rate_limiter import is_rate_limited
 
 
 CVE_COOLDOWN = 10
 CVE_PAGE_SIZE = 10
+
+
+def _lookback_label():
+    return _lookback_days()
 
 
 async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -70,7 +74,7 @@ async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         "🚨 <b>Latest CVE Records</b>",
-        f"<i>Page {page}/{total_pages} · {len(cves)} records retrieved · All severity levels</i>",
+        f"<i>Page {page}/{total_pages} · {len(cves)} CVEs · Last {_lookback_label()} days · Newest first · All severity levels</i>",
         "",
     ]
     buttons = []
