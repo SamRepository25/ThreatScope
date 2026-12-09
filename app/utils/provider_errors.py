@@ -19,7 +19,7 @@ HTTP_MESSAGES = {
 
 def http_status_from_exception(error):
     response = getattr(error, "response", None)
-    return getattr(response, "status_code", None)
+    return getattr(error, "status_code", None) or getattr(response, "status_code", None)
 
 
 def user_message_for_error(error, provider="external provider"):
