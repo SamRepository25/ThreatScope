@@ -83,13 +83,9 @@ def main():
         application.run_polling()
 
     except Exception:
-        # No internet / Telegram unreachable
+        # Keep the actual startup/polling failure visible in Render logs.
         show_banner("🔴 OFFLINE")
-
-        logger.error(
-            "Unable to connect to Telegram. "
-            "Please check your internet connection."
-        )
+        logger.exception("ThreatScope startup or Telegram polling failed.")
 
 
 if __name__ == "__main__":
