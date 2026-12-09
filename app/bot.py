@@ -37,16 +37,23 @@ from app.intelligence import (
 def create_application():
 
     request = HTTPXRequest(
-        connect_timeout=30.0,
+        connect_timeout=10.0,
         read_timeout=30.0,
-        write_timeout=30.0,
-        pool_timeout=30.0,
+        write_timeout=10.0,
+        pool_timeout=10.0,
+    )
+    get_updates_request = HTTPXRequest(
+        connect_timeout=10.0,
+        read_timeout=35.0,
+        write_timeout=10.0,
+        pool_timeout=10.0,
     )
 
     application = (
         Application.builder()
         .token(BOT_TOKEN)
         .request(request)
+        .get_updates_request(get_updates_request)
         .post_init(intelligence_post_init)
         .post_shutdown(intelligence_post_shutdown)
         .build()
