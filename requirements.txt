@@ -20,3 +20,4 @@ tzlocal==5.4.4
 urllib3==2.7.0
 flask
 rich
+waitress==3.0.2
