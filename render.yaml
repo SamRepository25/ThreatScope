@@ -5,6 +5,7 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python -m app.main
+    healthCheckPath: /healthz
     envVars:
       - key: BOT_TOKEN
         sync: false
