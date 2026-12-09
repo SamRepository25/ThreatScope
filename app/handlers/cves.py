@@ -106,31 +106,16 @@ async def cves_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 InlineKeyboardButton(text=f"📖 {cve_id}", url=link)
             ])
 
-    navigation = []
+    page_links = []
     if page > 1:
-        navigation.append(
-            InlineKeyboardButton(text="⬅️ Previous", callback_data="unused")
-        )
+        page_links.append(f"/cves {page - 1}")
     if page < total_pages:
-        navigation.append(
-            InlineKeyboardButton(
-                text="Next ➡️",
-                url=f"https://t.me/{(await context.bot.get_me()).username}?start=cves_{page + 1}",
-            )
-        )
-
-    if navigation:
-        # Page navigation is provided as a command so it works without
-        # introducing callback handlers or changing existing bot routing.
-        nav_text = []
-        if page > 1:
-            nav_text.append(f"/cves {page - 1}")
-        if page < total_pages:
-            nav_text.append(f"/cves {page + 1}")
-        lines.extend(["", "📄 <b>Pages:</b> " + " · ".join(nav_text)])
+        page_links.append(f"/cves {page + 1}")
+    if page_links:
+        lines.extend(["", "📄 <b>Pages:</b> " + " · ".join(page_links)])
 
     await loading.edit_text(
-        "\n".join(lines)[:3900],
+        "\n".join(lines),
         parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(buttons) if buttons else None,
         disable_web_page_preview=True,
