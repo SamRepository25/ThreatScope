@@ -18,7 +18,7 @@ from app.feeds.news_engine import get_all_news
 
 LOG = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
-DB_PATH = Path("data/threatscope_intelligence.db")
+DB_PATH = Path(os.getenv("THREATSCOPE_DB_PATH", "data/threatscope_intelligence.db"))
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _scheduler = None
 _baseline_task = None
@@ -39,7 +39,8 @@ THREATS = [
 
 def _db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("CREATE TABLE IF NOT EXISTS subscribers (chat_id INTEGER PRIMARY KEY, joined_at TEXT NOT NULL)")
     conn.execute("CREATE TABLE IF NOT EXISTS seen_items (kind TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY(kind,item_id))")
     conn.execute("CREATE TABLE IF NOT EXISTS alert_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL)")
