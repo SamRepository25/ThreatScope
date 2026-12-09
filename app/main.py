@@ -9,7 +9,7 @@ from app.keep_alive import keep_alive
 
 import platform
 import sys
-import httpx
+from telegram import Update
 
 console = Console()
 
@@ -62,31 +62,25 @@ def show_banner(status="🟡 STARTING"):
 
 def main():
     logger = setup_logger()
-
-    # Show startup state
     show_banner("🟡 STARTING")
-
-    logger.info("Starting ThreatScope...")
+    logger.info("Starting ThreatScope v%s...", VERSION)
 
     try:
-        # Quick internet connectivity check
-        httpx.get("https://api.telegram.org", timeout=5)
-
-        # Connected successfully
-        show_banner("🟢 ONLINE")
-
         application = create_application()
         keep_alive()
-
-        logger.info("ThreatScope is running...")
-
-        application.run_polling()
-
+        logger.info("Starting Telegram long polling...")
+        application.run_polling(
+            poll_interval=1.0,
+            timeout=20,
+            bootstrap_retries=3,
+            allowed_updates=Update.ALL_TYPES,
+            drop_pending_updates=False,
+        )
+        logger.info("ThreatScope shut down gracefully.")
     except Exception:
-        # Keep the actual startup/polling failure visible in Render logs.
         show_banner("🔴 OFFLINE")
         logger.exception("ThreatScope startup or Telegram polling failed.")
-
+        raise
 
 if __name__ == "__main__":
     main()
