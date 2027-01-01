@@ -56,6 +56,7 @@ ThreatScope is an independent Telegram bot that brings cybersecurity news, vulne
 | `/krebs` | Krebs on Security feed |
 | `/darkreading` | Dark Reading feed |
 | `/talos` | Cisco Talos feed |
+| `/cisa` | CISA cybersecurity advisories |
 
 ---
 
