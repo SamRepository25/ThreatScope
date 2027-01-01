@@ -194,24 +194,37 @@ async def _kev_job(app: Application):
 
 
 async def _daily_briefing_job(app: Application):
+    # Fetch shared provider data once per scheduled run, not once per subscriber.
+    # This avoids NVD rate limits and repeated feed requests as the audience grows.
+    try:
+        articles = await asyncio.to_thread(get_all_news, 5)
+        cves = await asyncio.to_thread(get_cves)
+    except Exception:
+        LOG.exception("Daily briefing data collection failed")
+        return
+
+    today = datetime.now(IST).strftime("%d %b %Y")
+    lines = [f"🛡️ <b>ThreatScope Daily Briefing — {today}</b>", "", "<b>Top news</b>"]
+    for article in (articles or [])[:5]:
+        title = html.escape(str(article.get("title", "Untitled")))
+        link = html.escape(str(article.get("link", "")), quote=True)
+        lines.append(f"• <a href='{link}'>{title}</a>")
+    lines.append("\n<b>Recent CVEs</b>")
+    for cve in (cves or [])[:3]:
+        cid = html.escape(str(cve.get("id", "CVE")))
+        severity = html.escape(str(cve.get("severity", "Unknown")))
+        link = html.escape(str(cve.get("link", "")), quote=True)
+        lines.append(f"• <a href='{link}'>{cid}</a> — {severity}")
+
+    message = "\n".join(lines)[:4000]
     for chat_id in _subscriber_ids():
         try:
-            # Build content using the same data sources as the on-demand command.
-            articles = await asyncio.to_thread(get_all_news, 5)
-            cves = await asyncio.to_thread(get_cves)
-            today = datetime.now(IST).strftime("%d %b %Y")
-            lines = [f"🛡️ <b>ThreatScope Daily Briefing — {today}</b>", "", "<b>Top news</b>"]
-            for article in (articles or [])[:5]:
-                title = html.escape(str(article.get("title", "Untitled")))
-                link = html.escape(str(article.get("link", "")), quote=True)
-                lines.append(f"• <a href='{link}'>{title}</a>")
-            lines.append("\n<b>Recent CVEs</b>")
-            for cve in (cves or [])[:3]:
-                cid = html.escape(str(cve.get("id", "CVE")))
-                severity = html.escape(str(cve.get("severity", "Unknown")))
-                link = html.escape(str(cve.get("link", "")), quote=True)
-                lines.append(f"• <a href='{link}'>{cid}</a> — {severity}")
-            await app.bot.send_message(chat_id, "\n".join(lines)[:4000], parse_mode="HTML", disable_web_page_preview=True)
+            await app.bot.send_message(
+                chat_id,
+                message,
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
         except Exception:
             LOG.exception("Daily briefing send failed for %s", chat_id)
 

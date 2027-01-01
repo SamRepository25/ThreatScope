@@ -24,6 +24,7 @@ from app.handlers.darkreading import darkreading_command
 from app.handlers.talos import talos_command
 from app.handlers.tools import tools_command
 from app.handlers.cves import cves_command
+from app.handlers.cisa import cisa_command
 from telegram.ext import (
     MessageHandler,
     filters,
@@ -101,6 +102,7 @@ def create_application():
     application.add_handler(CommandHandler("krebs", krebs_command))
     application.add_handler(CommandHandler("darkreading", darkreading_command))
     application.add_handler(CommandHandler("talos", talos_command))
+    application.add_handler(CommandHandler("cisa", cisa_command))
     application.add_handler(CommandHandler("tools", tools_command))
     application.add_handler(CommandHandler("cves", cves_command))
     application.add_handler(CommandHandler("briefing", briefing_command))
