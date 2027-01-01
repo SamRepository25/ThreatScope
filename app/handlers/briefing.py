@@ -12,9 +12,12 @@ from app.utils.provider_errors import user_message_for_error
 
 def _safe_link(value):
     url = str(value or "").strip()
-    parsed = urlparse(url)
-    if parsed.scheme == "https" and parsed.netloc:
-        return url
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme == "https" and parsed.netloc:
+            return url
+    except ValueError:
+        pass
     return None
 
 
