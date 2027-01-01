@@ -25,6 +25,7 @@ from app.handlers.talos import talos_command
 from app.handlers.tools import tools_command
 from app.handlers.cves import cves_command
 from app.handlers.cisa import cisa_command
+from app.handlers.briefing import briefing_command
 from telegram.ext import (
     MessageHandler,
     filters,
@@ -46,7 +47,7 @@ async def log_command_update(update, context):
 
 
 from app.intelligence import (
-    alerts_command, briefing_command, subscribe, threat_command, unsubscribe,
+    alerts_command, subscribe, threat_command, unsubscribe,
     intelligence_post_init, intelligence_post_shutdown,
 )
 
@@ -106,6 +107,7 @@ def create_application():
     application.add_handler(CommandHandler("tools", tools_command))
     application.add_handler(CommandHandler("cves", cves_command))
     application.add_handler(CommandHandler("briefing", briefing_command))
+    application.add_handler(CommandHandler("brefing", briefing_command))
     application.add_handler(CommandHandler("threat", threat_command))
     application.add_handler(CommandHandler("alerts", alerts_command))
     application.add_handler(CommandHandler("subscribe", subscribe))
