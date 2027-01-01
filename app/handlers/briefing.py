@@ -1,12 +1,16 @@
 import asyncio
 import html
+import time
+from datetime import datetime
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from telegram import Update
 from telegram.ext import ContextTypes
 
 from app.feeds.cves import get_cves
 from app.feeds.news_engine import get_all_news
+from app.utils.progress import run_with_progress
 from app.utils.provider_errors import user_message_for_error
 
 
@@ -44,41 +48,60 @@ def _cve_line(cve):
     return f"• {cve_id} — {severity} ({score})"
 
 
-async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    message = update.effective_message
-    loading = await message.reply_text("⏳ Preparing the latest security briefing…")
+async def _timed_provider_call(function, *args, **kwargs):
+    started = time.monotonic()
+    try:
+        result = await asyncio.to_thread(function, *args, **kwargs)
+        return result, time.monotonic() - started, None
+    except Exception as exc:
+        return None, time.monotonic() - started, exc
 
-    results = await asyncio.gather(
-        asyncio.to_thread(get_all_news, 5),
-        asyncio.to_thread(get_cves),
-        return_exceptions=True,
+
+async def _fetch_briefing():
+    return await asyncio.gather(
+        _timed_provider_call(get_all_news, 5),
+        _timed_provider_call(get_cves),
     )
-    articles, cves = results
-    failures = [result for result in results if isinstance(result, Exception)]
 
-    if isinstance(articles, Exception):
-        articles = []
-    if isinstance(cves, Exception):
-        cves = []
 
-    if not articles and not cves:
-        detail = user_message_for_error(
-            failures[0], provider="cybersecurity intelligence providers"
-        ) if failures else "⚠️ The providers returned no current records. Please try again later."
-        await loading.edit_text(detail)
+async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    loading = await update.effective_message.reply_text(
+        "⏳ Preparing your ThreatScope briefing…\n"
+        "🔄 Fetching cybersecurity news and CVEs concurrently…\n"
+        "⏱️ Elapsed: 0s"
+    )
+    results, total_elapsed, outer_error = await run_with_progress(
+        loading,
+        _fetch_briefing(),
+        "Fetching cybersecurity news and CVEs concurrently…",
+    )
+    if outer_error:
+        await loading.edit_text(
+            user_message_for_error(outer_error, provider="cybersecurity intelligence providers")
+            + f"\n\n⏱️ Total time: {total_elapsed:.1f}s"
+        )
         return
 
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
+    (articles, news_elapsed, news_error), (cves, cve_elapsed, cve_error) = results
+    failures = [error for error in (news_error, cve_error) if error]
+    articles = articles or []
+    cves = cves or []
+
+    if not articles and not cves:
+        detail = (
+            user_message_for_error(failures[0], provider="cybersecurity intelligence providers")
+            if failures else "⚠️ The providers returned no current records. Please try again later."
+        )
+        await loading.edit_text(detail + f"\n\n⏱️ Total time: {total_elapsed:.1f}s")
+        return
 
     today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y")
     lines = [f"🛡️ <b>ThreatScope Daily Briefing — {today}</b>", ""]
-
+    lines.extend(["<b>Top cybersecurity news</b>"])
     if articles:
-        lines.extend(["<b>Top cybersecurity news</b>"])
         lines.extend(_article_line(article) for article in articles[:5])
     else:
-        lines.extend(["<b>Top cybersecurity news</b>", "• News feed temporarily unavailable."])
+        lines.append("• News feed temporarily unavailable.")
 
     lines.extend(["", "<b>Recent CVEs</b>"])
     if cves:
@@ -86,14 +109,13 @@ async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         lines.append("• CVE feed temporarily unavailable.")
 
-    lines.extend(["", "<i>Informational only. Review source advisories for details.</i>"])
+    lines.extend([
+        "",
+        f"⏱️ News: {news_elapsed:.1f}s · CVEs: {cve_elapsed:.1f}s",
+        f"⏱️ <b>Total time: {total_elapsed:.1f}s</b>",
+        "<i>Informational only. Review source advisories for details.</i>",
+    ])
     output = "\n".join(lines)
-
-    # Keep the complete HTML document within Telegram's message limit.
     if len(output) > 3900:
-        output = "\n".join(lines[:2] + ["<b>Briefing shortened to fit Telegram's message limit.</b>"])
-    await loading.edit_text(
-        output,
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-    )
+        output = "\n".join(lines[:2] + ["<b>Briefing shortened to fit Telegram's message limit.</b>"] + lines[-3:])
+    await loading.edit_text(output, parse_mode="HTML", disable_web_page_preview=True)
