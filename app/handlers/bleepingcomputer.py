@@ -1,3 +1,5 @@
+import asyncio
+
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -5,25 +7,18 @@ from app.feeds.bleepingcomputer import get_bleepingcomputer
 
 
 async def bleepingcomputer_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    articles = get_bleepingcomputer()
-
+    articles = await asyncio.to_thread(get_bleepingcomputer)
     if not articles:
-        await update.message.reply_text(
-            "❌ Unable to fetch BleepingComputer."
-        )
+        await update.effective_message.reply_text("❌ Unable to fetch BleepingComputer.")
         return
 
     message = "💻 *BleepingComputer*\n\n"
-
     for i, article in enumerate(articles[:5], start=1):
         message += (
             f"{i}. *{article['title']}*\n"
             f"🕒 {article['published']}\n"
             f"🔗 {article['link']}\n\n"
         )
-
-    await update.message.reply_text(
-        message,
-        parse_mode="Markdown",
-        disable_web_page_preview=True,
+    await update.effective_message.reply_text(
+        message, parse_mode="Markdown", disable_web_page_preview=True
     )
