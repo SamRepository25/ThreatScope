@@ -107,7 +107,6 @@ def create_application():
     application.add_handler(CommandHandler("tools", tools_command))
     application.add_handler(CommandHandler("cves", cves_command))
     application.add_handler(CommandHandler("briefing", briefing_command))
-    application.add_handler(CommandHandler("brefing", briefing_command))
     application.add_handler(CommandHandler("threat", threat_command))
     application.add_handler(CommandHandler("alerts", alerts_command))
     application.add_handler(CommandHandler("subscribe", subscribe))

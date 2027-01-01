@@ -11,7 +11,7 @@ from app.handlers.help import help_command
 EXPECTED_COMMANDS = {
     "start", "help", "privacy", "terms", "disclaimer", "about", "version",
     "news", "hackernews", "bleepingcomputer", "securityweek", "sans", "krebs",
-    "darkreading", "talos", "cisa", "tools", "cves", "briefing", "brefing", "threat",
+    "darkreading", "talos", "cisa", "tools", "cves", "briefing", "threat",
     "alerts", "subscribe", "unsubscribe",
 }
 
