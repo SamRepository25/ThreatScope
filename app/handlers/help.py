@@ -25,6 +25,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/cisa - CISA cybersecurity advisories\n\n"
         "<b>Intelligence & Alerts</b>\n"
         "/briefing - Daily security briefing\n"
+        "/brefing - Alias for /briefing\n"
         "/threat - Threat of the day\n"
         "/alerts - Recent broadcast alerts\n"
         "/subscribe - Subscribe to intelligence alerts\n"
