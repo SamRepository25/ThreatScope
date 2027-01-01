@@ -15,7 +15,6 @@ from telegram.ext import Application, ContextTypes
 
 from app.feeds.cves import get_cves
 from app.feeds.news_engine import get_all_news
-from app.utils.provider_errors import user_message_for_error
 
 LOG = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
@@ -115,35 +114,6 @@ async def threat_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     day = datetime.now(IST).timetuple().tm_yday
     name, description = THREATS[(day - 1) % len(THREATS)]
     await update.effective_message.reply_text(f"🛡️ <b>Threat of the Day</b>\n\n<b>{html.escape(name)}</b>\n{html.escape(description)}\n\n<em>Awareness tip: verify, patch, and report suspicious activity.</em>", parse_mode="HTML")
-
-
-async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.effective_message.reply_text("⏳ Preparing the latest security briefing…")
-    try:
-        articles = await asyncio.to_thread(get_all_news, 5)
-        cves = await asyncio.to_thread(get_cves)
-        today = datetime.now(IST).strftime("%d %b %Y")
-        lines = [f"🛡️ <b>ThreatScope Daily Briefing — {today}</b>", "", "<b>Top cybersecurity news</b>"]
-        for article in (articles or [])[:5]:
-            title = html.escape(str(article.get("title", "Untitled")))
-            link = html.escape(str(article.get("link", "")), quote=True)
-            source = html.escape(str(article.get("source", "Source")))
-            lines.append(f"• <a href='{link}'>{title}</a> <i>({source})</i>")
-        lines.extend(["", "<b>Recent CVEs</b>"])
-        for cve in (cves or [])[:3]:
-            title = html.escape(str(cve.get("id", "CVE")))
-            severity = html.escape(str(cve.get("severity", "Unknown")))
-            score = html.escape(str(cve.get("score", "N/A")))
-            link = html.escape(str(cve.get("link", "")), quote=True)
-            lines.append(f"• <a href='{link}'>{title}</a> — {severity} ({score})")
-        lines.append("\n<i>Informational only. Review source advisories for details.</i>")
-        message = "\n".join(lines)
-        await update.effective_message.reply_text(message[:4000], parse_mode="HTML", disable_web_page_preview=True)
-    except Exception as exc:
-        LOG.exception("Daily briefing generation failed")
-        await update.effective_message.reply_text(
-            user_message_for_error(exc, provider="cybersecurity intelligence providers")
-        )
 
 
 async def _critical_cve_job(app: Application):
