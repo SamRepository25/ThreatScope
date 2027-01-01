@@ -1,4 +1,5 @@
 import asyncio
+import html
 
 from telegram import (
     Update,
@@ -53,9 +54,9 @@ async def news_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines = ["🛡️ <b>Latest Cybersecurity News</b>", ""]
     buttons = []
     for index, article in enumerate(articles, start=1):
-        title = str(article.get("title") or "Untitled")
-        source = str(article.get("source") or "Unknown source")
-        published = str(article.get("published") or "Unknown")
+        title = html.escape(str(article.get("title") or "Untitled"))
+        source = html.escape(str(article.get("source") or "Unknown source"))
+        published = html.escape(str(article.get("published") or "Unknown"))
         lines.append(
             f"<b>{index}. {title}</b>\n🏢 {source}\n🕒 {published}\n"
         )
