@@ -11,9 +11,8 @@ async def run_with_progress(message, operation, label, interval=3.0):
     task = asyncio.create_task(operation)
 
     while not task.done():
-        try:
-            await asyncio.wait_for(asyncio.shield(task), timeout=interval)
-        except asyncio.TimeoutError:
+        done, _ = await asyncio.wait({task}, timeout=interval)
+        if not done:
             elapsed = time.monotonic() - started
             try:
                 await message.edit_text(
