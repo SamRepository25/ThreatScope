@@ -35,7 +35,11 @@ def _cve_line(cve):
     severity = html.escape(str(cve.get("severity") or "Unknown")[:30])
     score = html.escape(str(cve.get("score") or "N/A")[:12])
     url = _safe_link(cve.get("link"))
-    if url and urlparse(url).hostname == "nvd.nist.gov":
+    try:
+        is_nvd_link = url is not None and urlparse(url).hostname == "nvd.nist.gov"
+    except ValueError:
+        is_nvd_link = False
+    if is_nvd_link:
         return f"• <a href=\"{html.escape(url, quote=True)}\">{cve_id}</a> — {severity} ({score})"
     return f"• {cve_id} — {severity} ({score})"
 
