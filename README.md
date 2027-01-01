@@ -47,7 +47,7 @@ ThreatScope is an independent Telegram bot that brings cybersecurity news, vulne
 | `/about` | About ThreatScope |
 | `/version` | Version information |
 | `/alerts` | View recent broadcast alerts |
-| `/cves` | Recent CVE information |
+| `/cves` | Recent CVE information |\n| `/cisa` | Latest CISA cybersecurity advisories |
 | `/tools` | Curated cybersecurity tools and resources |
 | `/hackernews` | The Hacker News feed |
 | `/bleepingcomputer` | BleepingComputer feed |
@@ -71,7 +71,7 @@ ThreatScope provides aggregated news and individual source feeds:
 | SANS Internet Storm Center | `/sans` |
 | Krebs on Security | `/krebs` |
 | Dark Reading | `/darkreading` |
-| Cisco Talos | `/talos` |
+| Cisco Talos | `/talos` |\n| CISA | `/cisa` |
 
 The `/news` command combines recent items from configured feeds.
 
